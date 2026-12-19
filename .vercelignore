@@ -1,0 +1,9 @@
+App_Data/
+bin/
+obj/
+.dotnet/
+*.cs
+*.csproj
+Dockerfile.txt
+tests/
+scripts/

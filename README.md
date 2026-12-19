@@ -1,52 +1,96 @@
 # Chromatique — Your colour, decoded.
 
-A local-first C# ASP.NET Core colour studio for artists. This is an editable prototype, not a public hosted website.
+Chromatique is now a Vercel-ready colour studio. The existing HTML/CSS design and
+paint-mixing, image palette, PNG export and saved-collection features are retained.
+JavaScript replaces the ASP.NET Core server. The colour engine runs in the browser;
+no images, colour pixels, .NET runtime, Docker, or external hosting are required.
 
-## Start here (Windows)
+## Deploy on Vercel (no additional service required)
 
-1. Extract the ZIP to a folder on your computer.
-2. Install the **.NET 9 SDK** if you do not already have it: https://dotnet.microsoft.com/download/dotnet/9.0
-3. Double-click **Start Chromatique.cmd**. The first build can take a moment.
-4. Open **http://localhost:5188** in your browser (Chrome, Edge, Firefox, etc.). Keep the command window open. Press Ctrl+C to stop the server.
+From this project folder in Command Prompt:
 
-Alternative command-line launch, from this project folder:
-
-```powershell
-dotnet run --project Chromatique.csproj --urls http://localhost:5188
+```cmd
+git add .
+git commit -m "Make Chromatique Vercel-ready"
+git push origin main
 ```
 
-For Visual Studio, open the `Chromatique.csproj` file with ASP.NET and web development installed, then run the project. The console shows the URL.
+In Vercel, import or select the same GitHub repository and deploy its main branch.
+The included `vercel.json` selects the Other framework, uses `wwwroot` as the
+static output directory, installs the optional cloud storage dependency, and skips
+the static build. Root Directory should be the repository root (or the folder
+containing `vercel.json`, `package.json` and `wwwroot`).
+If an older Vercel project used custom build/root/output settings, reset them
+or set Framework Preset = Other, Root Directory = repository root,
+Build Command = empty, Output Directory = wwwroot.
+Do not point Root Directory at wwwroot: the optional API function lives at the
+repository root. Vercel automatically serves it under /api/studio.
 
-## How to use it
+By default everything needed for the colour tools and local collection works
+immediately. Recipes and palettes remain in the current browser's local storage,
+not in a cloud account. The header displays "This device" and the collection page
+explains the storage scope. Browser storage is not shared across devices and can
+be cleared; export important palettes as PNG.
 
-- **Home:** Start now opens the mixing studio.
-- **Mixing studio:** Browse the wheel and lightness slider, paste a six-digit HEX code, or upload a reference image. Image analysis suggests dominant colours; click a chip or an exact point on the image. Confirm the sample, then choose a total volume in millilitres. The recipe displays colour, percentage, millilitres and proportional circles (area proportional to percentage, with a small visibility minimum). Compare the predicted mix against the target and save the recipe.
-- **Palette maker:** Upload an image, choose 3–6 colours, name the palette, and download the styled PNG with HEX, RGB and CMYK. Click a colour chip to send it to the mixing studio. The default palette is a demonstration.
-- **My collection:** Create an account, sign in, and save recipes or palettes. Reopen or remove any saved item. Saved palette data includes the colour codes and title, not the original image itself; this keeps uploaded photographs out of the account store.
+## Optional: enable real cloud accounts (still Vercel-only)
 
-## Technology
+For sign-in and collections across browsers/devices, enable Vercel's own private
+Blob storage; Render, a separate server or a separately hosted database is not
+needed.
 
-- **Backend:** C# with ASP.NET Core 9 minimal APIs. No extra NuGet packages are required.
-- **Frontend:** HTML, CSS and vanilla JavaScript for browser controls, canvas, image preview and PNG export. Visual Studio is optional.
-- **Image analysis:** A deterministic unsupervised k-means clustering algorithm in C# groups image pixels in perceptual CIELAB colour space. The browser samples up to about 21,000 image pixels; original image files are not saved. It is computational image analysis, not an external generative AI service; no API key or subscription is required. Names are heuristic and may not be standard paint names.
-- **Mixing model:** The C# engine numerically optimises the simulated reflectance of five generic pigment swatches (titanium white, primary yellow, primary red, ultramarine blue and Mars black) using a simplified three-channel Kubelka–Munk-style subtractive model and CIELAB colour distance. Percentages are rounded to 0.1% and sum to 100%. Real paint does not have a universal HEX-to-pigment formula; pigment formulation, tinting strength, mixing medium, quantity, lighting and dry-down all vary. The model gives a starting-point estimate, not a guaranteed formulation, and flags colours it cannot match closely. For production-grade accuracy, collect calibrated measurements from actual paint pigments and a spectrophotometer.
-- **Data store:** `App_Data/studio.json` is a small file-backed datastore automatically created after the first registration. It preserves accounts and each user's saved history between restarts. Passwords are salted and hashed by ASP.NET Core Identity's password hasher, never saved as readable plaintext. Cookie-based authentication enforces server-side ownership. Treat `App_Data` as private and back it up; do not commit it to Git. The cookie-key directory is created automatically.
+1. In the Vercel dashboard, open Storage, create a **Private Blob** store, and
+   connect it to this project and the required environment (Production / Preview).
+   Vercel supplies BLOB_READ_WRITE_TOKEN automatically.
+2. In Project Settings > Environment Variables, add CHROMATIQUE_SESSION_SECRET,
+   a secret of at least 32 unpredictable characters. To generate one in CMD:
 
-## Project layout
+   ```cmd
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-- `Program.cs` – routing, accounts, authentication and persistent store
-- `Colour.cs` – colour conversion, clustering, numerical paint mix approximation
-- `SelfTest.cs` – built-in tests for parsing, mixing percentages, clustering, password hashing and persistent history isolation
-- `wwwroot/index.html`, `styles.css`, `app.js` – screens and interaction
-- `Chromatique.csproj` – .NET project configuration
+   Paste the output into Vercel, not GitHub. Never commit secrets or Blob tokens.
+3. Redeploy the project. The header will show Sign in, and account registration,
+   private history, and login will use the Vercel serverless function.
 
-## Run the built-in tests
+Cloud mode stores salted scrypt password hashes and account-specific swatches
+in private Vercel Blob objects. Session cookies are signed, HttpOnly, Secure on
+Vercel, and SameSite=Strict. Images are never uploaded. The collection is capped
+at 100 items per account. The previous local device collection is separate;
+old C# JSON accounts and local swatches are not automatically migrated.
+Cloud mode is a prototype: add email verification, password recovery,
+rate limiting (e.g. Vercel Firewall), abuse monitoring, and security testing
+before inviting the general public. Blob usage is subject to Vercel plan limits.
 
-```powershell
-dotnet run --project Chromatique.csproj -- --self-test
+## Run locally
+
+Install Node.js 22 or later if needed. Double-click Start Chromatique.cmd, or
+from the project folder run:
+
+```cmd
+npm start
 ```
 
-## Later improvements / publishing
+Open http://localhost:5188 in your browser. In local preview, no dependency
+installation or cloud environment variables are necessary. Use Ctrl+C to stop.
+Run the tests using `npm test`. A simulated Blob store tests the cloud account
+workflow without exposing credentials or creating real cloud data.
 
-For an internet-accessible multi-user deployment, switch the local JSON store to SQLite or a hosted PostgreSQL database through Entity Framework Core, enable HTTPS and secure data-protection keys, add email verification/password reset and rate limiting, and run full security and browser testing before publishing. Deploy to a suitable ASP.NET hosting provider. No cloud hosting, production security configuration, or paid AI account has been set up in this first version.
-"# Chromatique" 
+## Technology and paint model
+
+- Browser: HTML, CSS, canvas, vanilla JavaScript and local storage.
+- Colour calculations: `wwwroot/colour-engine.js`, a JavaScript port of the
+  original C# perceptual CIELAB clustering and five-pigment simulated mixing model.
+- Palette extraction: deterministic k-means over sampled, opaque image pixels.
+  PNG export includes HEX, RGB and CMYK values.
+- Mixing: approximate pigment volume percentages, predicted shade and colour
+  difference. The simplified subtractive reflectance model cannot guarantee
+  a real paint match; always mix a small test sample and compare after drying.
+- Optional cloud: `api/studio.mjs` and private Blob storage, no external backend.
+- The original C# files are retained for reference and are not deployed or used
+  by the new Vercel version. App_Data, build output and environment files are
+  excluded from Git/deployment.
+
+Testing: local JavaScript unit/integration tests check the colour engine,
+browser collection persistence, validation, cloud registration/login,
+password hashing and per-user collection isolation. Live Vercel deployment and
+a real Blob connection must still be verified on your own Vercel project.
