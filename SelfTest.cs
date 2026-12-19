@@ -1,0 +1,12 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+static class SelfTest {
+    static void Check(bool condition,string description) { if(!condition)throw new Exception("FAILED: "+description); Console.WriteLine("PASS: "+description); }
+    public static void Run() {
+        Check(Colour.TryHex("#C47E65",out var tan),"HEX parsing");Check(!Colour.TryHex("#GGGGGG",out _),"Invalid HEX rejection");
+        var mix=JsonSerializer.SerializeToElement(Colour.Mix(tan,100));Console.WriteLine(mix.ToString());var paints=mix.GetProperty("paints").EnumerateArray().ToArray();Check(Math.Abs(paints.Sum(p=>p.GetProperty("percent").GetDouble())-100)<0.001,"Mix percentages sum to 100");Check(paints.All(p=>p.GetProperty("amount").GetDouble()>0),"Positive quantities");
+        var palette=Colour.Analyse([196,126,101,196,126,101,30,90,140,30,90,140,240,200,100,240,200,100],3);Console.WriteLine(JsonSerializer.Serialize(palette));Check(palette.Length==3,"Three distinct colour clusters");
+        Check(Colour.Analyse([30,90,140,30,90,140,30,90,140],5).Length==1,"Monochrome image handled");
+        var path=Path.Combine(Path.GetTempPath(),"chromatique-test-"+Guid.NewGuid().ToString("N")+".json");try { var store=new StudioStore(path);var account=new Account("a","Test User","test@example.com","");var hasher=new PasswordHasher<Account>();account=account with {PasswordHash=hasher.HashPassword(account,"TestPassword123!")};Check(store.CreateAccount(account),"Create account");Check(!store.CreateAccount(account),"Duplicate email rejected");Check(hasher.VerifyHashedPassword(account,account.PasswordHash,"TestPassword123!")!=PasswordVerificationResult.Failed,"Password hash validates");Check(hasher.VerifyHashedPassword(account,account.PasswordHash,"wrong") == PasswordVerificationResult.Failed,"Incorrect password rejected");var swatch=store.Add("a","mix","Test tan",["#C47E65"],100);var other=store.Add("b","palette","Test palette",["#FFFFFF","#000000"],100);var reopened=new StudioStore(path);Check(reopened.History("a").Length==1&&reopened.History("a")[0].Id==swatch.Id,"Persistent account-specific history");Check(reopened.History("b")[0].Id==other.Id,"History isolation");reopened.Delete("b",swatch.Id);Check(reopened.History("a").Length==1,"Cross-user deletion blocked");reopened.Delete("a",swatch.Id);Check(reopened.History("a").Length==0,"Delete swatch"); } finally {if(File.Exists(path))File.Delete(path);}
+    }
+}
